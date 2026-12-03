@@ -142,10 +142,10 @@ export function BackupModal({
           {/* Bagikan Link Portal */}
           <section className="space-y-2">
             <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-              1. Bagikan Tautan Menu ke Perangkat Lain
+              1. Bagikan Tautan Portal ke Pengguna
             </h3>
             <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-              Karena perubahan Admin tersimpan di browser ini, salin tautan berbagi agar menu yang baru ditambahkan langsung muncul saat dibuka oleh guru atau pengguna di perangkat lain.
+              Menu yang disimpan Admin sudah otomatis tersinkron ke cloud untuk semua perangkat. Gunakan tombol ini jika ingin menyalin salinan konfigurasi lewat tautan khusus.
             </p>
             <button
               type="button"

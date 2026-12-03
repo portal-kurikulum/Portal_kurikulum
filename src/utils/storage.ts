@@ -234,14 +234,14 @@ export async function fileToCompressedBase64(file: File): Promise<string> {
 
       const img = new Image();
       img.onload = () => {
-        const maxWidth = 480;
-        const maxHeight = 360;
+        const maxWidth = 420;
+        const maxHeight = 315;
         let { width, height } = img;
 
         if (width > maxWidth || height > maxHeight) {
           const ratio = Math.min(maxWidth / width, maxHeight / height);
-          width = Math.round(width * ratio);
-          height = Math.round(height * ratio);
+          width = Math.max(1, Math.round(width * ratio));
+          height = Math.max(1, Math.round(height * ratio));
         }
 
         const canvas = document.createElement('canvas');
@@ -252,9 +252,15 @@ export async function fileToCompressedBase64(file: File): Promise<string> {
           resolve(dataUrl);
           return;
         }
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, width, height);
         ctx.drawImage(img, 0, 0, width, height);
-        const outputType = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
-        resolve(canvas.toDataURL(outputType, 0.76));
+
+        let encoded = canvas.toDataURL('image/jpeg', 0.75);
+        if (encoded.length > 240000) {
+          encoded = canvas.toDataURL('image/jpeg', 0.55);
+        }
+        resolve(encoded);
       };
       img.onerror = () => reject(new Error('Berkas tidak dapat dimuat sebagai gambar.'));
       img.src = dataUrl;

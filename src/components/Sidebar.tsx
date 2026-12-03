@@ -3,12 +3,12 @@ import {
   Check,
   DatabaseBackup,
   FolderCog,
-  KeyRound,
   LayoutGrid,
   Lock,
   LogOut,
   Moon,
   Pencil,
+  ShieldCheck,
   Sun,
   X,
 } from 'lucide-react';
@@ -19,6 +19,7 @@ import { PortalEmblem } from './PortalEmblem';
 
 interface SidebarProps {
   isAdmin: boolean;
+  adminEmail?: string | null;
   identity: SchoolIdentity;
   onUpdateIdentity: (next: SchoolIdentity) => void;
   categories: CategoryItem[];
@@ -32,7 +33,6 @@ interface SidebarProps {
   onOpenCategoryManager: () => void;
   onOpenBackupModal: () => void;
   onOpenAdminLogin: () => void;
-  onOpenChangePin: () => void;
   onLogoutAdmin: () => void;
   theme: ThemeMode;
   onToggleTheme: () => void;
@@ -40,6 +40,7 @@ interface SidebarProps {
 
 export function Sidebar({
   isAdmin,
+  adminEmail,
   identity,
   onUpdateIdentity,
   categories,
@@ -53,7 +54,6 @@ export function Sidebar({
   onOpenCategoryManager,
   onOpenBackupModal,
   onOpenAdminLogin,
-  onOpenChangePin,
   onLogoutAdmin,
   theme,
   onToggleTheme,
@@ -345,18 +345,14 @@ export function Sidebar({
                   {showLabels && <span className="truncate">Backup &amp; Reset</span>}
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    onOpenChangePin();
-                    onCloseMobile();
-                  }}
-                  title={!showLabels ? 'Ubah PIN Admin' : undefined}
-                  className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 dark:text-slate-300 dark:hover:bg-slate-800/80 dark:hover:text-white"
-                >
-                  <KeyRound className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  {showLabels && <span className="truncate">Ubah PIN Admin</span>}
-                </button>
+                {showLabels && adminEmail && (
+                  <div className="flex items-center gap-2 rounded-xl bg-emerald-50/70 px-2.5 py-2 text-xs text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+                    <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span className="truncate font-medium" title={adminEmail}>
+                      {adminEmail}
+                    </span>
+                  </div>
+                )}
 
                 <button
                   type="button"

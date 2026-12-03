@@ -1,0 +1,212 @@
+{
+  "entities": {
+    "PortalConfig": {
+      "title": "PortalConfig",
+      "description": "Identitas sekolah dan judul portal kurikulum yang tampil pada header dan kartu utama.",
+      "type": "object",
+      "properties": {
+        "portalTitle": {
+          "type": "string",
+          "description": "Judul utama portal kurikulum",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "schoolName": {
+          "type": "string",
+          "description": "Nama satuan pendidikan",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "academicYear": {
+          "type": "string",
+          "description": "Tahun ajaran dan semester aktif",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan server"
+        }
+      },
+      "required": ["portalTitle", "schoolName", "academicYear", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Kategori atau menu pengelompokan aplikasi kurikulum.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "ID unik kategori",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Nama tampilan kategori",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "icon": {
+          "type": "string",
+          "description": "Kunci ikon kategori",
+          "enum": [
+            "folder",
+            "clipboard",
+            "calendar",
+            "users",
+            "book",
+            "award",
+            "layers",
+            "database",
+            "graduation",
+            "file-spreadsheet"
+          ],
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "isDefault": {
+          "type": "boolean",
+          "description": "Penanda kategori bawaan"
+        },
+        "order": {
+          "type": "integer",
+          "description": "Urutan tampil kategori pada navigasi"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan server"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan server"
+        }
+      },
+      "required": ["id", "name", "icon", "isDefault", "order", "createdAt", "updatedAt"]
+    },
+    "PortalApp": {
+      "title": "PortalApp",
+      "description": "Item menu aplikasi atau tautan dokumen kurikulum.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "ID unik aplikasi",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Nama aplikasi kurikulum",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "url": {
+          "type": "string",
+          "description": "Tautan HTTP/HTTPS tujuan aplikasi",
+          "minLength": 1,
+          "maxLength": 1000,
+          "pattern": "^https?://.*"
+        },
+        "categoryId": {
+          "type": "string",
+          "description": "Referensi ID kategori induk",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "description": {
+          "type": "string",
+          "description": "Deskripsi singkat fungsi aplikasi",
+          "minLength": 0,
+          "maxLength": 400
+        },
+        "thumbnail": {
+          "type": "string",
+          "description": "Path aset, kode ilustrasi vektor, URL gambar, atau Data URI terkompresi",
+          "minLength": 1,
+          "maxLength": 350000
+        },
+        "createdAt": {
+          "type": "integer",
+          "description": "Timestamp milidetik pembuatan untuk pengurutan"
+        },
+        "updatedAt": {
+          "type": "integer",
+          "description": "Timestamp milidetik pembaruan"
+        },
+        "serverUpdatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan server Firestore"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "url",
+        "categoryId",
+        "description",
+        "thumbnail",
+        "createdAt",
+        "updatedAt",
+        "serverUpdatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Daftar UID admin terotorisasi yang dapat mengelola portal.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "description": "Alamat email Google admin",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "description": "Peran akses admin"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu penambahan admin"
+        }
+      },
+      "required": ["email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/portalConfig/{configId}": {
+      "schema": {
+        "$ref": "#/entities/PortalConfig"
+      },
+      "description": "Konfigurasi identitas portal utama (dokumen 'main')."
+    },
+    "/categories/{categoryId}": {
+      "schema": {
+        "$ref": "#/entities/Category"
+      },
+      "description": "Koleksi kategori menu aplikasi kurikulum."
+    },
+    "/apps/{appId}": {
+      "schema": {
+        "$ref": "#/entities/PortalApp"
+      },
+      "description": "Koleksi menu aplikasi dan tautan kurikulum."
+    },
+    "/admins/{adminUid}": {
+      "schema": {
+        "$ref": "#/entities/AdminUser"
+      },
+      "description": "Koleksi admin terotorisasi (terisolasi privat)."
+    }
+  }
+}

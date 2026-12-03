@@ -1,0 +1,218 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Deny everything unless explicitly matched below
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'rehucyuit@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidPortalConfig(data) {
+      return data.keys().hasAll(['portalTitle', 'schoolName', 'academicYear', 'updatedAt'])
+        && data.keys().hasOnly(['portalTitle', 'schoolName', 'academicYear', 'updatedAt'])
+        && data.portalTitle is string && data.portalTitle.size() >= 1 && data.portalTitle.size() <= 80
+        && data.schoolName is string && data.schoolName.size() >= 1 && data.schoolName.size() <= 120
+        && data.academicYear is string && data.academicYear.size() >= 1 && data.academicYear.size() <= 80
+        && data.updatedAt == request.time;
+    }
+
+    function isValidCategoryIcon(icon) {
+      return icon in [
+        'folder',
+        'clipboard',
+        'calendar',
+        'users',
+        'book',
+        'award',
+        'layers',
+        'database',
+        'graduation',
+        'file-spreadsheet'
+      ];
+    }
+
+    function isValidCategory(data, categoryId) {
+      return data.keys().hasAll(['id', 'name', 'icon', 'isDefault', 'order', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'icon', 'isDefault', 'order', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == categoryId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+        && data.icon is string && isValidCategoryIcon(data.icon)
+        && data.isDefault is bool
+        && data.order is int && data.order >= 0 && data.order <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidApp(data, appId) {
+      return data.keys().hasAll([
+          'id',
+          'name',
+          'url',
+          'categoryId',
+          'description',
+          'thumbnail',
+          'createdAt',
+          'updatedAt',
+          'serverUpdatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'name',
+          'url',
+          'categoryId',
+          'description',
+          'thumbnail',
+          'createdAt',
+          'updatedAt',
+          'serverUpdatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == appId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.url is string && data.url.size() >= 1 && data.url.size() <= 1000 && data.url.matches('^https?://.*')
+        && isValidId(data.categoryId)
+        && data.description is string && data.description.size() <= 400
+        && data.thumbnail is string && data.thumbnail.size() >= 1 && data.thumbnail.size() <= 350000
+        && data.createdAt is int && data.createdAt > 0
+        && data.updatedAt is int && data.updatedAt > 0
+        && data.serverUpdatedAt == request.time;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'role', 'createdAt'])
+        && data.keys().hasOnly(['email', 'role', 'createdAt'])
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.role is string && data.role == 'admin'
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Portal School Identity (Public read, Admin write)
+    match /portalConfig/{configId} {
+      allow get: if isValidId(configId) && configId == 'main';
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidId(configId)
+        && configId == 'main'
+        && isValidPortalConfig(incoming())
+        && isAdmin();
+      allow update: if isSignedIn()
+        && isValidId(configId)
+        && configId == 'main'
+        && isValidPortalConfig(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'portalTitle',
+          'schoolName',
+          'academicYear',
+          'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if false;
+    }
+
+    // 2. Categories Catalog (Public read, Admin write)
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId);
+      allow list: if resource.data.id is string;
+      allow create: if isSignedIn()
+        && isValidId(categoryId)
+        && isValidCategory(incoming(), categoryId)
+        && incoming().createdAt == request.time
+        && isAdmin();
+      allow update: if isSignedIn()
+        && isValidId(categoryId)
+        && isValidCategory(incoming(), categoryId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'icon',
+          'isDefault',
+          'order',
+          'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isSignedIn() && isValidId(categoryId) && isAdmin();
+    }
+
+    // 3. Curriculum Apps Catalog (Public read, Admin write)
+    match /apps/{appId} {
+      allow get: if isValidId(appId);
+      allow list: if resource.data.id is string;
+      allow create: if isSignedIn()
+        && isValidId(appId)
+        && isValidApp(incoming(), appId)
+        && isAdmin()
+        && existsAfter(/databases/$(database)/documents/categories/$(incoming().categoryId));
+      allow update: if isSignedIn()
+        && isValidId(appId)
+        && isValidApp(incoming(), appId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'url',
+          'categoryId',
+          'description',
+          'thumbnail',
+          'updatedAt',
+          'serverUpdatedAt'
+        ])
+        && isAdmin()
+        && existsAfter(/databases/$(database)/documents/categories/$(incoming().categoryId));
+      allow delete: if isSignedIn() && isValidId(appId) && isAdmin();
+    }
+
+    // 4. Admins (PII Isolated)
+    match /admins/{adminUid} {
+      allow get: if isVerifiedUser()
+        && isValidId(adminUid)
+        && (request.auth.uid == adminUid || isBootstrappedAdmin());
+      allow list: if false;
+      allow create: if isValidId(adminUid)
+        && isValidAdminUser(incoming())
+        && incoming().createdAt == request.time
+        && isBootstrappedAdmin();
+      allow update: if isValidId(adminUid)
+        && isValidAdminUser(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'role'])
+        && isBootstrappedAdmin();
+      allow delete: if isValidId(adminUid) && isBootstrappedAdmin();
+    }
+  }
+}
