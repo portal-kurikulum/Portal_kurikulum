@@ -64,13 +64,14 @@ service cloud.firestore {
     }
 
     function isValidCategory(data, categoryId) {
-      return data.keys().hasAll(['id', 'name', 'icon', 'isDefault', 'order', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['id', 'name', 'icon', 'isDefault', 'order', 'createdAt', 'updatedAt'])
+      return data.keys().hasAll(['id', 'name', 'icon', 'isDefault', 'isPublic', 'order', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'icon', 'isDefault', 'isPublic', 'order', 'createdAt', 'updatedAt'])
         && isValidId(data.id)
         && data.id == categoryId
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
         && data.icon is string && isValidCategoryIcon(data.icon)
         && data.isDefault is bool
+        && data.isPublic is bool && data.isPublic == true
         && data.order is int && data.order >= 0 && data.order <= 10000
         && data.createdAt is timestamp
         && data.updatedAt == request.time;
@@ -84,6 +85,7 @@ service cloud.firestore {
           'categoryId',
           'description',
           'thumbnail',
+          'isPublic',
           'createdAt',
           'updatedAt',
           'serverUpdatedAt'
@@ -95,6 +97,7 @@ service cloud.firestore {
           'categoryId',
           'description',
           'thumbnail',
+          'isPublic',
           'createdAt',
           'updatedAt',
           'serverUpdatedAt'
@@ -106,6 +109,7 @@ service cloud.firestore {
         && isValidId(data.categoryId)
         && data.description is string && data.description.size() <= 400
         && data.thumbnail is string && data.thumbnail.size() >= 1 && data.thumbnail.size() <= 350000
+        && data.isPublic is bool && data.isPublic == true
         && data.createdAt is int && data.createdAt > 0
         && data.updatedAt is int && data.updatedAt > 0
         && data.serverUpdatedAt == request.time;
@@ -121,7 +125,7 @@ service cloud.firestore {
 
     // --- Collection Rules ---
 
-    // 1. Portal School Identity (Public read, Admin write)
+    // 1. Portal School Identity (Public get, Admin write)
     match /portalConfig/{configId} {
       allow get: if isValidId(configId) && configId == 'main';
       allow list: if false;
@@ -144,10 +148,10 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // 2. Categories Catalog (Public read, Admin write)
+    // 2. Categories Catalog (Public read via isPublic == true query, Admin write)
     match /categories/{categoryId} {
       allow get: if isValidId(categoryId);
-      allow list: if resource.data.id is string;
+      allow list: if resource.data.isPublic == true;
       allow create: if isSignedIn()
         && isValidId(categoryId)
         && isValidCategory(incoming(), categoryId)
@@ -157,6 +161,7 @@ service cloud.firestore {
         && isValidId(categoryId)
         && isValidCategory(incoming(), categoryId)
         && incoming().id == existing().id
+        && incoming().isPublic == existing().isPublic
         && incoming().createdAt == existing().createdAt
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'name',
@@ -169,10 +174,10 @@ service cloud.firestore {
       allow delete: if isSignedIn() && isValidId(categoryId) && isAdmin();
     }
 
-    // 3. Curriculum Apps Catalog (Public read, Admin write)
+    // 3. Curriculum Apps Catalog (Public read via isPublic == true query, Admin write)
     match /apps/{appId} {
       allow get: if isValidId(appId);
-      allow list: if resource.data.id is string;
+      allow list: if resource.data.isPublic == true;
       allow create: if isSignedIn()
         && isValidId(appId)
         && isValidApp(incoming(), appId)
@@ -182,6 +187,7 @@ service cloud.firestore {
         && isValidId(appId)
         && isValidApp(incoming(), appId)
         && incoming().id == existing().id
+        && incoming().isPublic == existing().isPublic
         && incoming().createdAt == existing().createdAt
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'name',

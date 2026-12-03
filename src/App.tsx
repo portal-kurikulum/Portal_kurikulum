@@ -167,8 +167,6 @@ export default function App() {
     return () => unsubCloud();
   }, []);
 
-  // Automatically initialize cloud database on first Admin session,
-  // preserving any apps/menus previously saved in this browser's localStorage.
   useEffect(() => {
     if (!isAdmin || isCloudSeeded !== false || seedingRef.current) return;
     seedingRef.current = true;

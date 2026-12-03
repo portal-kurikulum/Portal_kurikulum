@@ -71,6 +71,10 @@
           "type": "boolean",
           "description": "Penanda kategori bawaan"
         },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Penanda katalog publik portal sekolah"
+        },
         "order": {
           "type": "integer",
           "description": "Urutan tampil kategori pada navigasi"
@@ -86,7 +90,7 @@
           "description": "Waktu pembaruan server"
         }
       },
-      "required": ["id", "name", "icon", "isDefault", "order", "createdAt", "updatedAt"]
+      "required": ["id", "name", "icon", "isDefault", "isPublic", "order", "createdAt", "updatedAt"]
     },
     "PortalApp": {
       "title": "PortalApp",
@@ -132,6 +136,10 @@
           "minLength": 1,
           "maxLength": 350000
         },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Penanda katalog publik portal sekolah"
+        },
         "createdAt": {
           "type": "integer",
           "description": "Timestamp milidetik pembuatan untuk pengurutan"
@@ -153,6 +161,7 @@
         "categoryId",
         "description",
         "thumbnail",
+        "isPublic",
         "createdAt",
         "updatedAt",
         "serverUpdatedAt"

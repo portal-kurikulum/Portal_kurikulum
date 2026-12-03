@@ -62,7 +62,7 @@ export function AdminAuthModal({
       } else if (code === 'auth/unauthorized-domain') {
         const host = window.location.hostname;
         setError(
-          `Domain "${host}" belum diizinkan pada Firebase Authentication. Tambahkan "${host}" di Firebase Console -> Authentication -> Settings -> Authorized domains.`,
+          `Domain "${host}" belum didaftarkan di Firebase Authentication. Tambahkan "${host}" di Firebase Console -> Authentication -> Settings -> Authorized domains.`,
         );
       } else if (code === 'auth/popup-blocked') {
         setError('Popup login diblokir oleh browser. Izinkan popup untuk situs ini lalu coba lagi.');

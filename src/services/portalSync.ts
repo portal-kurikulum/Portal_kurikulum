@@ -5,11 +5,11 @@ import {
   doc,
   getDoc,
   onSnapshot,
-  orderBy,
   query,
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
   writeBatch,
 } from 'firebase/firestore';
 import {
@@ -76,6 +76,14 @@ function sanitizeHttpUrl(raw: string): string {
   return `https://${trimmed}`.slice(0, 1000);
 }
 
+function sanitizeThumbnail(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 350000) {
+    return 'vector:indigo-p5';
+  }
+  return trimmed;
+}
+
 export async function checkIsUserAdmin(user: User | null): Promise<boolean> {
   if (!user || !user.emailVerified) {
     return false;
@@ -101,6 +109,10 @@ export interface CloudPortalSnapshot {
   isSeeded: boolean;
 }
 
+interface OrderedCategory extends CategoryItem {
+  order: number;
+}
+
 export function subscribePortalData(
   onData: (snapshot: CloudPortalSnapshot) => void,
   onError: (err: Error) => void,
@@ -112,7 +124,7 @@ export function subscribePortalData(
 
   let hasSeededConfig = false;
   let currentIdentity: SchoolIdentity = { ...fallback.identity };
-  let currentCategories: CategoryItem[] = [];
+  let currentCategories: OrderedCategory[] = [];
   let currentApps: PortalApp[] = [];
 
   const emitIfReady = () => {
@@ -126,13 +138,20 @@ export function subscribePortalData(
       return;
     }
 
-    const categories =
-      currentCategories.length > 0 ? currentCategories : fallback.categories;
+    const sortedCategories: CategoryItem[] =
+      currentCategories.length > 0
+        ? [...currentCategories]
+            .sort((a, b) => a.order - b.order)
+            .map(({ order: _order, ...cat }) => cat)
+        : fallback.categories;
+
+    const sortedApps = [...currentApps].sort((a, b) => b.createdAt - a.createdAt);
+
     onData({
       state: {
         identity: currentIdentity,
-        categories,
-        apps: currentApps,
+        categories: sortedCategories,
+        apps: sortedApps,
       },
       isSeeded: hasSeededConfig,
     });
@@ -175,16 +194,17 @@ export function subscribePortalData(
   );
 
   const unsubCategories = onSnapshot(
-    query(collection(db, 'categories'), orderBy('order', 'asc')),
+    query(collection(db, 'categories'), where('isPublic', '==', true)),
     (snap) => {
       categoriesLoaded = true;
-      currentCategories = snap.docs.map((d) => {
+      currentCategories = snap.docs.map((d, idx) => {
         const data = d.data();
         return {
           id: typeof data.id === 'string' ? data.id : d.id,
           name: typeof data.name === 'string' ? data.name : 'Kategori',
           icon: sanitizeIcon(typeof data.icon === 'string' ? data.icon : 'folder'),
           isDefault: Boolean(data.isDefault),
+          order: typeof data.order === 'number' ? data.order : idx,
         };
       });
       emitIfReady();
@@ -199,7 +219,7 @@ export function subscribePortalData(
   );
 
   const unsubApps = onSnapshot(
-    query(collection(db, 'apps'), orderBy('createdAt', 'desc')),
+    query(collection(db, 'apps'), where('isPublic', '==', true)),
     (snap) => {
       appsLoaded = true;
       currentApps = snap.docs.map((d) => {
@@ -262,6 +282,7 @@ export async function seedPortalStateCloud(state: PortalState): Promise<void> {
         name: cat.name.trim().slice(0, 60) || 'Kategori',
         icon: sanitizeIcon(cat.icon),
         isDefault: Boolean(cat.isDefault),
+        isPublic: true,
         order: idx,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -280,7 +301,8 @@ export async function seedPortalStateCloud(state: PortalState): Promise<void> {
         url: sanitizeHttpUrl(app.url),
         categoryId: safeCatId,
         description: app.description.trim().slice(0, 400),
-        thumbnail: (app.thumbnail.trim() || 'vector:indigo-p5').slice(0, 350000),
+        thumbnail: sanitizeThumbnail(app.thumbnail),
+        isPublic: true,
         createdAt: Math.max(1, Math.round(app.createdAt || Date.now())),
         updatedAt: Math.max(1, Math.round(app.updatedAt || Date.now())),
         serverUpdatedAt: serverTimestamp(),
@@ -329,6 +351,7 @@ export async function upsertAppCloud(params: {
         name: newCategory.item.name.trim().slice(0, 60) || 'Kategori Baru',
         icon: sanitizeIcon(newCategory.item.icon),
         isDefault: Boolean(newCategory.item.isDefault),
+        isPublic: true,
         order: Math.max(0, Math.min(10000, Math.round(newCategory.order))),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -340,7 +363,7 @@ export async function upsertAppCloud(params: {
           url: sanitizeHttpUrl(app.url),
           categoryId: newCatId,
           description: app.description.trim().slice(0, 400),
-          thumbnail: (app.thumbnail.trim() || 'vector:indigo-p5').slice(0, 350000),
+          thumbnail: sanitizeThumbnail(app.thumbnail),
           updatedAt: Math.max(1, Math.round(app.updatedAt)),
           serverUpdatedAt: serverTimestamp(),
         });
@@ -351,7 +374,8 @@ export async function upsertAppCloud(params: {
           url: sanitizeHttpUrl(app.url),
           categoryId: newCatId,
           description: app.description.trim().slice(0, 400),
-          thumbnail: (app.thumbnail.trim() || 'vector:indigo-p5').slice(0, 350000),
+          thumbnail: sanitizeThumbnail(app.thumbnail),
+          isPublic: true,
           createdAt: Math.max(1, Math.round(app.createdAt)),
           updatedAt: Math.max(1, Math.round(app.updatedAt)),
           serverUpdatedAt: serverTimestamp(),
@@ -368,7 +392,7 @@ export async function upsertAppCloud(params: {
         url: sanitizeHttpUrl(app.url),
         categoryId,
         description: app.description.trim().slice(0, 400),
-        thumbnail: (app.thumbnail.trim() || 'vector:indigo-p5').slice(0, 350000),
+        thumbnail: sanitizeThumbnail(app.thumbnail),
         updatedAt: Math.max(1, Math.round(app.updatedAt)),
         serverUpdatedAt: serverTimestamp(),
       });
@@ -379,7 +403,8 @@ export async function upsertAppCloud(params: {
         url: sanitizeHttpUrl(app.url),
         categoryId,
         description: app.description.trim().slice(0, 400),
-        thumbnail: (app.thumbnail.trim() || 'vector:indigo-p5').slice(0, 350000),
+        thumbnail: sanitizeThumbnail(app.thumbnail),
+        isPublic: true,
         createdAt: Math.max(1, Math.round(app.createdAt)),
         updatedAt: Math.max(1, Math.round(app.updatedAt)),
         serverUpdatedAt: serverTimestamp(),
@@ -416,6 +441,7 @@ export async function addCategoryCloud(
       name: category.name.trim().slice(0, 60) || 'Kategori',
       icon: sanitizeIcon(category.icon),
       isDefault: Boolean(category.isDefault),
+      isPublic: true,
       order: Math.max(0, Math.min(10000, Math.round(order))),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -509,6 +535,7 @@ export async function replacePortalStateCloud(
         name: cat.name.trim().slice(0, 60) || 'Kategori',
         icon: sanitizeIcon(cat.icon),
         isDefault: Boolean(cat.isDefault),
+        isPublic: true,
         order: idx,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -527,7 +554,8 @@ export async function replacePortalStateCloud(
         url: sanitizeHttpUrl(app.url),
         categoryId: safeCatId,
         description: app.description.trim().slice(0, 400),
-        thumbnail: (app.thumbnail.trim() || 'vector:indigo-p5').slice(0, 350000),
+        thumbnail: sanitizeThumbnail(app.thumbnail),
+        isPublic: true,
         createdAt: Math.max(1, Math.round(app.createdAt || Date.now())),
         updatedAt: Math.max(1, Math.round(app.updatedAt || Date.now())),
         serverUpdatedAt: serverTimestamp(),
