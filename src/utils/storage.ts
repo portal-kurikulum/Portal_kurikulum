@@ -1,7 +1,7 @@
 import { createInitialPortalState } from '../data/defaultPortalData';
 import { CategoryItem, PortalApp, PortalState, SchoolIdentity, ThemeMode } from '../types/portal';
 
-const PORTAL_STORAGE_KEY = 'portal_kurikulum_sekolah_v1';
+export const PORTAL_STORAGE_KEY = 'portal_kurikulum_sekolah_v1';
 const THEME_STORAGE_KEY = 'portal_kurikulum_theme_v1';
 const ADMIN_PIN_STORAGE_KEY = 'portal_kurikulum_admin_pin_v1';
 const ADMIN_SESSION_STORAGE_KEY = 'portal_kurikulum_admin_active_v1';
@@ -234,8 +234,8 @@ export async function fileToCompressedBase64(file: File): Promise<string> {
 
       const img = new Image();
       img.onload = () => {
-        const maxWidth = 800;
-        const maxHeight = 600;
+        const maxWidth = 480;
+        const maxHeight = 360;
         let { width, height } = img;
 
         if (width > maxWidth || height > maxHeight) {
@@ -254,7 +254,7 @@ export async function fileToCompressedBase64(file: File): Promise<string> {
         }
         ctx.drawImage(img, 0, 0, width, height);
         const outputType = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
-        resolve(canvas.toDataURL(outputType, 0.84));
+        resolve(canvas.toDataURL(outputType, 0.76));
       };
       img.onerror = () => reject(new Error('Berkas tidak dapat dimuat sebagai gambar.'));
       img.src = dataUrl;
@@ -317,4 +317,60 @@ export function parseImportedPortalJson(rawText: string): PortalState {
     categories,
     apps,
   };
+}
+
+function toBase64Url(str: string): string {
+  const bytes = new TextEncoder().encode(str);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function fromBase64Url(base64Url: string): string {
+  const padded = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+  const binary = atob(padded);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new TextDecoder().decode(bytes);
+}
+
+export function encodePortalShareUrl(state: PortalState): {
+  url: string;
+  strippedImages: boolean;
+} {
+  let strippedImages = false;
+  const shareApps = state.apps.map((app) => {
+    if (app.thumbnail.startsWith('data:')) {
+      strippedImages = true;
+      return { ...app, thumbnail: 'vector:emerald-rombel' };
+    }
+    return app;
+  });
+  const payload: PortalState = {
+    identity: state.identity,
+    categories: state.categories,
+    apps: shareApps,
+  };
+  const encoded = toBase64Url(JSON.stringify(payload));
+  const originUrl = `${window.location.origin}${window.location.pathname}`;
+  return {
+    url: `${originUrl}?portal=${encoded}`,
+    strippedImages,
+  };
+}
+
+export function parsePortalFromUrlSearch(search: string): PortalState | null {
+  try {
+    const params = new URLSearchParams(search);
+    const encoded = params.get('portal');
+    if (!encoded) return null;
+    const json = fromBase64Url(encoded);
+    return parseImportedPortalJson(json);
+  } catch {
+    return null;
+  }
 }

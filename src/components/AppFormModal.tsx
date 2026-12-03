@@ -55,7 +55,10 @@ export function AppFormModal({
     if (editingApp) {
       setName(editingApp.name);
       setUrl(editingApp.url);
-      setCategoryId(editingApp.categoryId);
+      const validEditingCat = categories.some((c) => c.id === editingApp.categoryId)
+        ? editingApp.categoryId
+        : (categories[0]?.id ?? '');
+      setCategoryId(validEditingCat);
       setDescription(editingApp.description);
       setThumbnail(editingApp.thumbnail);
 
@@ -76,17 +79,20 @@ export function AppFormModal({
     } else {
       setName('');
       setUrl('https://');
-      setCategoryId(
-        defaultCategoryId !== 'all'
+      const initialCat =
+        defaultCategoryId !== 'all' &&
+        categories.some((c) => c.id === defaultCategoryId)
           ? defaultCategoryId
-          : (categories[0]?.id ?? ''),
-      );
+          : (categories[0]?.id ?? '');
+      setCategoryId(initialCat);
       setDescription('');
       setThumbnail(PHOTO_PRESETS[0].value);
       setThumbnailTab('preset');
       setImageUrlInput('');
     }
-  }, [isOpen, editingApp, defaultCategoryId, categories]);
+    // Intentionally reset only when modal opens or editing target changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, editingApp]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -98,6 +104,16 @@ export function AppFormModal({
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
+
+  const normalizeHttpUrl = (raw: string): string => {
+    const trimmed = raw.trim();
+    if (!trimmed) return '';
+    if (/^https?:\/\//i.test(trimmed)) return trimmed;
+    if (!/\s/.test(trimmed) && !trimmed.includes('://')) {
+      return `https://${trimmed}`;
+    }
+    return trimmed;
+  };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -126,8 +142,9 @@ export function AppFormModal({
 
   const handleApplyImageUrl = (val: string) => {
     setImageUrlInput(val);
-    if (isValidHttpUrl(val)) {
-      setThumbnail(val.trim());
+    const normalized = normalizeHttpUrl(val);
+    if (isValidHttpUrl(normalized)) {
+      setThumbnail(normalized);
     }
   };
 
@@ -136,16 +153,20 @@ export function AppFormModal({
     setErrorMessage(null);
 
     const trimmedName = name.trim();
-    const trimmedUrl = url.trim();
+    const rawUrl = url.trim();
+    const normalizedUrl =
+      rawUrl === 'https://' || rawUrl === 'http://'
+        ? ''
+        : normalizeHttpUrl(rawUrl);
 
     if (!trimmedName) {
       setErrorMessage('Nama aplikasi wajib diisi.');
       return;
     }
 
-    if (!isValidHttpUrl(trimmedUrl)) {
+    if (!isValidHttpUrl(normalizedUrl)) {
       setErrorMessage(
-        'URL aplikasi tidak valid. Gunakan awalan http:// atau https://.',
+        'URL aplikasi tidak valid. Contoh: https://drive.google.com/...',
       );
       return;
     }
@@ -155,19 +176,28 @@ export function AppFormModal({
       return;
     }
 
-    if (thumbnailTab === 'url' && imageUrlInput.trim() && !isValidHttpUrl(imageUrlInput)) {
-      setErrorMessage('URL gambar harus diawali dengan http:// atau https://.');
-      return;
+    let finalThumbnail = thumbnail || 'vector:indigo-p5';
+    if (thumbnailTab === 'url' && imageUrlInput.trim()) {
+      const normalizedImageUrl = normalizeHttpUrl(imageUrlInput);
+      if (!isValidHttpUrl(normalizedImageUrl)) {
+        setErrorMessage('URL gambar harus berupa tautan http:// atau https:// yang valid.');
+        return;
+      }
+      finalThumbnail = normalizedImageUrl;
     }
+
+    const safeCategoryId = categories.some((c) => c.id === categoryId)
+      ? categoryId
+      : (categories[0]?.id ?? '');
 
     onSubmit({
       name: trimmedName,
-      url: trimmedUrl,
-      categoryId,
+      url: normalizedUrl,
+      categoryId: safeCategoryId,
       newCategoryName: isCreatingCategory ? newCategoryName.trim() : undefined,
       newCategoryIcon: 'folder',
       description: description.trim(),
-      thumbnail: thumbnail || 'vector:indigo-p5',
+      thumbnail: finalThumbnail,
     });
   };
 
@@ -206,7 +236,7 @@ export function AppFormModal({
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-6 py-5">
+        <form noValidate onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-6 py-5">
           {errorMessage && (
             <div
               role="alert"

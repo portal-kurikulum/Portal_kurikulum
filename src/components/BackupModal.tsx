@@ -1,7 +1,19 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, Download, RotateCcw, Upload, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  Check,
+  Download,
+  RotateCcw,
+  Share2,
+  Upload,
+  X,
+} from 'lucide-react';
 import { PortalState } from '../types/portal';
-import { exportPortalJson, parseImportedPortalJson } from '../utils/storage';
+import {
+  encodePortalShareUrl,
+  exportPortalJson,
+  parseImportedPortalJson,
+} from '../utils/storage';
 
 interface BackupModalProps {
   isOpen: boolean;
@@ -21,12 +33,16 @@ export function BackupModal({
   const [importPreview, setImportPreview] = useState<PortalState | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [shareCopied, setShareCopied] = useState(false);
+  const [shareNote, setShareNote] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
     setImportPreview(null);
     setImportError(null);
     setConfirmReset(false);
+    setShareCopied(false);
+    setShareNote(null);
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
@@ -35,6 +51,24 @@ export function BackupModal({
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
+
+  const handleCopyShareLink = async () => {
+    const { url, strippedImages } = encodePortalShareUrl(portalState);
+    try {
+      await navigator.clipboard.writeText(url);
+      setShareCopied(true);
+      setShareNote(
+        strippedImages
+          ? 'Tautan disalin. Catatan: gambar upload diubah menjadi ikon bawaan agar tautan tetap ringkas.'
+          : 'Tautan portal berhasil disalin. Bagikan ke guru atau perangkat lain agar menu terbaru langsung muncul.',
+      );
+      window.setTimeout(() => setShareCopied(false), 2600);
+    } catch {
+      setShareNote(
+        'Gagal menyalin otomatis. Gunakan tombol Export JSON untuk memindahkan data ke perangkat lain.',
+      );
+    }
+  };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -88,10 +122,10 @@ export function BackupModal({
               id="backup-modal-title"
               className="text-lg font-bold tracking-tight text-slate-900 dark:text-white"
             >
-              Backup, Export/Import &amp; Reset
+              Backup, Export/Import &amp; Bagikan
             </h2>
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-              Pindahkan daftar link antar perangkat atau pulihkan data awal portal.
+              Bagikan daftar menu terbaru ke perangkat pengguna atau pulihkan data portal.
             </p>
           </div>
           <button
@@ -105,10 +139,39 @@ export function BackupModal({
         </div>
 
         <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+          {/* Bagikan Link Portal */}
+          <section className="space-y-2">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+              1. Bagikan Tautan Menu ke Perangkat Lain
+            </h3>
+            <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+              Karena perubahan Admin tersimpan di browser ini, salin tautan berbagi agar menu yang baru ditambahkan langsung muncul saat dibuka oleh guru atau pengguna di perangkat lain.
+            </p>
+            <button
+              type="button"
+              onClick={handleCopyShareLink}
+              className="inline-flex h-10 items-center gap-2 rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-600"
+            >
+              {shareCopied ? (
+                <Check className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Share2 className="h-4 w-4" aria-hidden="true" />
+              )}
+              <span>{shareCopied ? 'Tautan Disalin!' : 'Salin Link Portal'}</span>
+            </button>
+            {shareNote && (
+              <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">
+                {shareNote}
+              </p>
+            )}
+          </section>
+
+          <hr className="border-slate-200 dark:border-slate-800" />
+
           {/* Export JSON */}
           <section className="space-y-2">
             <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-              1. Export Data ke JSON
+              2. Export Data ke JSON
             </h3>
             <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
               Unduh cadangan lengkap identitas sekolah, {portalState.categories.length} kategori, dan{' '}
@@ -129,7 +192,7 @@ export function BackupModal({
           {/* Import JSON */}
           <section className="space-y-2.5">
             <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-              2. Import Data dari JSON
+              3. Import Data dari JSON
             </h3>
             <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
               Pilih berkas <code className="font-mono text-[11px]">.json</code> hasil export untuk memulihkan atau menyalin daftar aplikasi ke perangkat ini.
@@ -188,7 +251,7 @@ export function BackupModal({
           {/* Reset to Default */}
           <section className="space-y-2.5">
             <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-              3. Reset ke Data Awal
+              4. Reset ke Data Awal
             </h3>
             <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
               Mengembalikan daftar aplikasi, kategori, dan identitas sekolah ke 8 aplikasi bawaan Admin Kurikulum.

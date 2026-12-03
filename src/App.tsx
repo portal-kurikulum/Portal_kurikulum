@@ -34,10 +34,12 @@ import {
   ThemeMode,
 } from './types/portal';
 import {
+  PORTAL_STORAGE_KEY,
   loadAdminPin,
   loadAdminSession,
   loadPortalState,
   loadThemeMode,
+  parsePortalFromUrlSearch,
   saveAdminPin,
   saveAdminSession,
   savePortalState,
@@ -111,6 +113,28 @@ export default function App() {
   useEffect(() => {
     saveAdminSession(isAdmin);
   }, [isAdmin]);
+
+  useEffect(() => {
+    const shared = parsePortalFromUrlSearch(window.location.search);
+    if (shared) {
+      setPortalState(shared);
+      savePortalState(shared);
+      setSelectedCategoryId('all');
+      setSearchQuery('');
+      window.history.replaceState({}, '', window.location.pathname);
+      setNotice('Daftar aplikasi berhasil dimuat dari tautan berbagi.');
+    }
+  }, []);
+
+  useEffect(() => {
+    const handleStorageChange = (event: StorageEvent) => {
+      if (event.key === PORTAL_STORAGE_KEY) {
+        setPortalState(loadPortalState());
+      }
+    };
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
+  }, []);
 
   useEffect(() => {
     if (!notice) return;
@@ -248,8 +272,10 @@ export default function App() {
   const handleSubmitAppForm = (values: AppFormValues) => {
     if (!isAdmin) return;
     const now = Date.now();
-    let targetCategoryId = values.categoryId;
     let nextCategories = portalState.categories;
+    let targetCategoryId = nextCategories.some((c) => c.id === values.categoryId)
+      ? values.categoryId
+      : (nextCategories[0]?.id ?? 'cat-administrasi');
 
     if (values.newCategoryName) {
       const existing = portalState.categories.find(
@@ -304,7 +330,13 @@ export default function App() {
         categories: nextCategories,
         apps: [newApp, ...prev.apps],
       }));
-      setNotice(`Aplikasi "${values.name}" ditambahkan.`);
+      setNotice(`Aplikasi "${values.name}" ditambahkan ke ${nextCategories.find((c) => c.id === targetCategoryId)?.name ?? 'portal'}.`);
+    }
+
+    // Ensure the newly added/updated menu is immediately visible
+    setSearchQuery('');
+    if (selectedCategoryId !== 'all' && selectedCategoryId !== targetCategoryId) {
+      setSelectedCategoryId(targetCategoryId);
     }
 
     setIsAppModalOpen(false);
